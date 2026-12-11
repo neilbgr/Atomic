@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "GroundParts.hpp"
+#include "CardinalCompat.hpp"
 #include "Tips.hpp"
 #include "Words.hpp"
 #include "Cartridge.hpp" // a member following a Poly, taken over by a stroke (`takeOver`)
@@ -194,7 +195,11 @@ struct Hand {
 		};
 		for (const K& k : keys)
 			for (const bool shift : {false, true})
+#ifdef USING_CARDINAL_NOT_RACK
+				if (compat::isKeyCommand(e, k.key, k.mods | (shift ? GLFW_MOD_SHIFT : 0))) {
+#else
 				if (e.isKeyCommand(k.key, k.mods | (shift ? GLFW_MOD_SHIFT : 0))) {
+#endif
 					m = k.m;
 					stretch = shift;
 					return true;
@@ -1240,6 +1245,20 @@ struct HiddenJack : PortWidget {
 	history::CableRemove* liftedAt = nullptr; // where it stood
 	const Gesture* key = nullptr;         // the cabling key, said by the part that is my face
 	void onDragStart(const DragStartEvent& e) override {
+#ifdef USING_CARDINAL_NOT_RACK
+		// Rack 2.4.1's own drag already takes the top cable off the jack, or makes a new one on a bare jack: that is
+		// the stroke with the cabling key. Without it a cable is taken off, never made.
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && key && Hand::held(*key)) {
+			PortWidget::onDragStart(e);
+			return;
+		}
+		const std::vector<CableWidget*> had = APP->scene->rack->getCompleteCablesOnPort(this);
+		PortWidget::onDragStart(e);
+		CableWidget* cw = APP->scene->rack->getIncompleteCable();
+		if (cw && std::find(had.begin(), had.end(), cw) == had.end())
+			APP->scene->rack->setIncompleteCable(nullptr); // deletes it
+	}
+#else
 		if (e.button == GLFW_MOUSE_BUTTON_LEFT && key && Hand::held(*key)) {
 			if (cabled())
 				lift();
@@ -1255,6 +1274,8 @@ struct HiddenJack : PortWidget {
 				delete cw;
 			}
 	}
+#endif
+#ifndef USING_CARDINAL_NOT_RACK
 	void lift() {
 		CableWidget* cw = APP->scene->rack->getTopCable(this);
 		if (!cw)
@@ -1269,6 +1290,7 @@ struct HiddenJack : PortWidget {
 		plugs->removeChild(plug);
 		plugs->addChild(plug);
 	}
+#endif
 	void onDragEnd(const DragEndEvent& e) override {
 		if (!liftedAt) {
 			PortWidget::onDragEnd(e);
@@ -1287,7 +1309,11 @@ struct HiddenJack : PortWidget {
 		}
 		// Asked before Rack's end takes away whatever is left incomplete.
 		const bool whole = lifted->isComplete();
+#ifdef USING_CARDINAL_NOT_RACK
+		const bool home = whole && compat::portOf(lifted, type) == this;
+#else
 		const bool home = whole && lifted->getPort(type) == this;
+#endif
 		history::CableAdd* to = nullptr;
 		if (whole && !home) {
 			to = new history::CableAdd;
@@ -1319,7 +1345,11 @@ struct HiddenJack : PortWidget {
 	enum { WANTS_IN = 1, WANTS_OUT = 2 };
 	static int carried(Module* own) {
 		int wants = 0;
+#ifdef USING_CARDINAL_NOT_RACK
+		for (CableWidget* cw : compat::incompleteCables()) {
+#else
 		for (CableWidget* cw : APP->scene->rack->getIncompleteCables()) {
+#endif
 			PortWidget* fixed = cw->outputPort ? cw->outputPort : cw->inputPort;
 			if (dynamic_cast<HiddenJack*>(fixed) && own && fixed->module == own)
 				continue;
@@ -1335,6 +1365,17 @@ struct HiddenJack : PortWidget {
 	static J* toLift(J* in, J* out) {
 		const bool i = in && in->cabled(), o = out && out->cabled();
 		if (i && o) {
+#ifdef USING_CARDINAL_NOT_RACK
+			// Rack 2.4.1 draws a cable's plugs with the cable: the plug on top is on the cable drawn last.
+			std::list<Widget*>& cables = APP->scene->rack->getCableContainer()->children;
+			for (auto it = cables.rbegin(); it != cables.rend(); it++)
+				if (CableWidget* cw = dynamic_cast<CableWidget*>(*it)) {
+					if (cw->inputPort == in || cw->outputPort == in)
+						return in;
+					if (cw->inputPort == out || cw->outputPort == out)
+						return out;
+				}
+#else
 			std::list<Widget*>& plugs = APP->scene->rack->getPlugContainer()->children;
 			for (auto it = plugs.rbegin(); it != plugs.rend(); it++)
 				if (PlugWidget* plug = dynamic_cast<PlugWidget*>(*it)) {
@@ -1342,6 +1383,7 @@ struct HiddenJack : PortWidget {
 					if (p == in || p == out)
 						return p == in ? in : out;
 				}
+#endif
 		}
 		return i ? in : o ? out : nullptr;
 	}

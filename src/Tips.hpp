@@ -315,7 +315,8 @@ struct TipMenuItem : ui::MenuItem, HoverTip {
 by `tip` on its hover, `lesson` under it once the pointer rests (`TipMenuItem`). */
 inline TipMenuItem* tipBoolMenuItem(const std::string& text, const std::string& tip, std::function<bool()> getter,
                                     std::function<void(bool)> setter, const std::string& lesson = "") {
-	TipMenuItem* item = createBoolMenuItem<TipMenuItem>(text, "", getter, setter);
+	// The cast: Rack before 2.5 hands back a plain MenuItem*, although the item is a TipMenuItem.
+	TipMenuItem* item = static_cast<TipMenuItem*>(createBoolMenuItem<TipMenuItem>(text, "", getter, setter));
 	item->tipText = tip;
 	item->lesson = lesson;
 	return item;

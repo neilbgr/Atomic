@@ -200,7 +200,13 @@ struct CableGlow : TransparentWidget {
 	void draw(const DrawArgs& args) override {}
 	void drawLayer(const DrawArgs& args, int layer) override {
 		const CableGlowAsked& a = cableGlowAsked();
-		if (layer != 3 || !APP->window || a.at != APP->window->getFrameTime() || !APP->scene || !APP->scene->rack)
+#ifdef USING_CARDINAL_NOT_RACK
+		// Cardinal's rack (Rack 2.4.1) draws its children's layers 1 and 2 only, the cables on 2.
+		const int cableLayer = 2;
+#else
+		const int cableLayer = 3;
+#endif
+		if (layer != cableLayer || !APP->window || a.at != APP->window->getFrameTime() || !APP->scene || !APP->scene->rack)
 			return;
 		for (int64_t id : a.ids) {
 			CableWidget* cw = APP->scene->rack->getCable(id);

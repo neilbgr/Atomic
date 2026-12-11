@@ -1,6 +1,7 @@
 // Atomic, a VCV Rack plugin. Copyright (C) 2026 Jakub Ciupinski.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Panel.hpp"
+#include "CardinalCompat.hpp"
 
 /** Trg, TRG on the plate: a bar of one to sixteen trigger rings, latching gates
 or pulse buttons alone and a drum's steps under a Seq. */
@@ -1540,6 +1541,10 @@ there being no ring on the screen for it to be. Drawn in the plugs' lit
 layer, after Rack's own plug light, which it covers, so it stays lit when
 the room darkens as the rings do. */
 struct RingPlugFace : Widget {
+#ifdef USING_CARDINAL_NOT_RACK
+	// Rack 2.4.1's plug can't be asked its cable or end: the plug is a child of its cable, and the end is noted here.
+	engine::Port::Type type = engine::Port::INPUT;
+#endif
 	RingPlugFace() {
 		// The plug's own origin is its centre, its pieces drawn about it.
 		box = Rect(Vec(-8.f, -8.f), Vec(16.f, 16.f));
@@ -1554,9 +1559,14 @@ struct RingPlugFace : Widget {
 			paint(args.vg, false);
 	}
 	void paint(NVGcontext* vg, bool out) {
+#ifdef USING_CARDINAL_NOT_RACK
+		CableWidget* cw = parent ? dynamic_cast<CableWidget*>(parent->parent) : nullptr;
+		RingJack* j = cw ? dynamic_cast<RingJack*>(rig::compat::portOf(cw, type)) : nullptr;
+#else
 		PlugWidget* plug = dynamic_cast<PlugWidget*>(parent);
 		CableWidget* cw = plug ? plug->getCable() : nullptr;
 		RingJack* j = cw ? dynamic_cast<RingJack*>(cw->getPort(plug->getType())) : nullptr;
+#endif
 		if (!j || !j->face || !j->face->shown)
 			return;
 		// The screen's own dark first, a window onto the ring, so the off
@@ -1572,14 +1582,23 @@ struct RingPlugFace : Widget {
 	/** Mine laid on every plug in `jack`, once. */
 	static void lay(RingJack* jack) {
 		for (CableWidget* cw : APP->scene->rack->getCompleteCablesOnPort(jack)) {
+#ifdef USING_CARDINAL_NOT_RACK
+			Widget* plug = rig::compat::plugOf(cw, jack->type);
+#else
 			PlugWidget* plug = cw->getPlug(jack->type);
+#endif
 			if (!plug)
 				continue;
 			bool has = false;
 			for (Widget* w : plug->children)
 				has = has || dynamic_cast<RingPlugFace*>(w);
-			if (!has)
-				plug->addChild(new RingPlugFace);
+			if (!has) {
+				RingPlugFace* face = new RingPlugFace;
+#ifdef USING_CARDINAL_NOT_RACK
+				face->type = jack->type;
+#endif
+				plug->addChild(face);
+			}
 		}
 	}
 };

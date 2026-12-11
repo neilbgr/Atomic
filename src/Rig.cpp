@@ -268,6 +268,24 @@ answer is written as Rack writes every path it hands out
 (`system::getEntries`, `asset::user`), with forward slashes: on Windows the
 dialog answers with backslashes, and a rig's file is compared as a string
 with the paths of its folder's walk. */
+#ifdef USING_CARDINAL_NOT_RACK
+/** Cardinal's own file browser, which answers later, from the UI loop: `then`
+gets the path written as above, and is not called when the browser is
+cancelled. It has no filters, and picks no folder: a folder is picked by any
+file in it. */
+void askDialog(bool save, bool folder, const std::string& dir, const char* name, std::function<void(std::string)> then) {
+	const char* title = folder ? "Pick any file in the folder" : save ? "Save rig" : "Open rig";
+	async_dialog_filebrowser(save, name, dir.empty() ? nullptr : dir.c_str(), title, [then, folder](char* answer) {
+		if (!answer)
+			return;
+		std::string path = answer;
+		std::free(answer);
+		if (folder)
+			path = system::getDirectory(path);
+		then(forwardSlashed(path));
+	});
+}
+#else
 std::string askDialog(osdialog_file_action action, const std::string& dir, const char* name, bool rigs) {
 	osdialog_filters* filters = rigs ? osdialog_filters_parse("Atomic rig (.vcvs):vcvs") : nullptr;
 	char* answer = osdialog_file(action, dir.c_str(), name, filters);
@@ -279,6 +297,7 @@ std::string askDialog(osdialog_file_action action, const std::string& dir, const
 	std::free(answer);
 	return forwardSlashed(path);
 }
+#endif
 /** Whether `path` is `dir` or stands anywhere inside it. */
 bool within(const std::string& path, const std::string& dir) {
 	return !dir.empty() && inside(placedPath(path), system::getCanonical(dir));
@@ -1769,17 +1788,35 @@ struct RigWidget : MemberWidget {
 		// The test rig answers the dialog itself, once (`dialogAnswer`).
 		std::string path = takeAnswer();
 		const bool asked = path.empty();
+#ifdef USING_CARDINAL_NOT_RACK
+		if (asked) {
+			askDialog(true, false, dir, name.c_str(), whileStanding(this, [](RigWidget* w, std::string path) {
+				w->saveTo(path, true);
+			}));
+			return;
+		}
+#else
 		if (asked) {
 			path = askDialog(OSDIALOG_SAVE, dir, name.c_str(), true);
 			if (path.empty())
 				return;
 		}
+#endif
+		saveTo(path, asked);
+	}
+	/** saveAs, once the path is known. */
+	void saveTo(const std::string& path, bool asked) {
 		if (withinFactory(path)) {
 			WARN("RIG: refused a save into the factory's folder, %s", path.c_str());
-			if (asked)
-				osdialog_message(OSDIALOG_WARNING, OSDIALOG_OK,
-				                 "Factory rigs are replaced on every update, so nothing saves there. "
-				                 "Save to your own folder instead.");
+			if (asked) {
+				static const char* const refused = "Factory rigs are replaced on every update, so nothing saves there. "
+				                                   "Save to your own folder instead.";
+#ifdef USING_CARDINAL_NOT_RACK
+				async_dialog_message(refused);
+#else
+				osdialog_message(OSDIALOG_WARNING, OSDIALOG_OK, refused);
+#endif
+			}
 			return;
 		}
 		writeTo(path);
@@ -1791,10 +1828,21 @@ struct RigWidget : MemberWidget {
 		std::string path = takeAnswer();
 		if (path.empty()) {
 			const std::string dir = system::isDirectory(userFolder()) ? userFolder() : asset::user("");
+#ifdef USING_CARDINAL_NOT_RACK
+			askDialog(false, true, dir, nullptr, whileStanding(this, [](RigWidget* w, std::string path) {
+				w->chooseFolderAt(path);
+			}));
+			return;
+#else
 			path = askDialog(OSDIALOG_OPEN_DIR, dir, nullptr, false);
 			if (path.empty())
 				return;
+#endif
 		}
+		chooseFolderAt(path);
+	}
+	/** chooseFolderDialog, once the folder is known. */
+	void chooseFolderAt(const std::string& path) {
 		if (withinFactory(path)) {
 			WARN("RIG: the factory's folder cannot be the user folder");
 			return;
@@ -1831,9 +1879,17 @@ struct RigWidget : MemberWidget {
 			std::string dir = stepDir();
 			if (!system::isDirectory(dir))
 				dir = asset::user("");
+#ifdef USING_CARDINAL_NOT_RACK
+			askDialog(false, false, dir, nullptr, whileStanding(this, [](RigWidget* w, std::string path) {
+				if (isRigFile(path))
+					w->load(path);
+			}));
+			return;
+#else
 			path = askDialog(OSDIALOG_OPEN, dir, nullptr, true);
 			if (path.empty())
 				return;
+#endif
 		}
 		if (isRigFile(path))
 			load(path);
