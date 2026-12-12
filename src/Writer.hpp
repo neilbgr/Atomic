@@ -1,6 +1,7 @@
 // Atomic, a VCV Rack plugin. Copyright (C) 2026 Jakub Ciupinski.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "Int128.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -115,18 +116,18 @@ inline bool inLine(std::vector<WalkLine>& w) {
 				continue;
 			const int64_t ni = std::max(w[i].n, (int64_t)1), nj = std::max(w[j].n, (int64_t)1);
 			const int64_t L = ni / gcdOf(ni, nj) * nj;
-			__int128 a[2], b[2];
+			Int128 a[2], b[2];
 			const WalkLine* p[2] = {&w[i], &w[j]};
 			const int64_t ns[2] = {ni, nj};
 			for (int s = 0; s < 2; s++) {
-				const __int128 k = L / ns[s];
-				b[s] = (__int128)std::max(p[s]->cycle, (int64_t)1) * std::max(p[s]->d, (int64_t)1) * k;
-				a[s] = (((__int128)p[s]->x * k) % b[s] + b[s]) % b[s];
+				const Int128 k = L / ns[s];
+				b[s] = (Int128)std::max(p[s]->cycle, (int64_t)1) * std::max(p[s]->d, (int64_t)1) * k;
+				a[s] = (((Int128)p[s]->x * k) % b[s] + b[s]) % b[s];
 			}
 			// gcd of the two moduli, in 128 bits.
-			__int128 g = b[0], h = b[1];
+			Int128 g = b[0], h = b[1];
 			while (h) {
-				const __int128 t = g % h;
+				const Int128 t = g % h;
 				g = h;
 				h = t;
 			}

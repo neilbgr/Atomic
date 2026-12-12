@@ -1,6 +1,7 @@
 // Atomic, a VCV Rack plugin. Copyright (C) 2026 Jakub Ciupinski.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "Int128.hpp"
 #include "plugin.hpp"
 #include <cctype>
 #include <string>
@@ -312,7 +313,7 @@ inline double productOf(int64_t count, int64_t by) {
 	int64_t p;
 	if (!__builtin_mul_overflow(count, by, &p))
 		return (double)p;
-	return (double)((__int128)count * by);
+	return (double)((Int128)count * by);
 }
 /** A whole step rate, x2 or /3, as the same ratio. */
 inline void ratioOf(int stepRate, int& n, int& d) { ratioOfRate(rateOfStep(stepRate), n, d); }

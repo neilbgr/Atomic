@@ -346,7 +346,7 @@ struct Member : Module, JackGlow, tree::Node {
 	// The ring lives on the heap, made when the module is: two thousand
 	// writes inline made every module thirty kilobytes wider and the rig a
 	// third slower for the cache it spilled.
-	static const int WRITES = 2048;
+	static constexpr int WRITES = 2048;
 	std::vector<ParamWrite> writes = std::vector<ParamWrite>(WRITES);
 	std::atomic<uint32_t> writeHead{0}, writeTail{0};
 	std::atomic<const char*> writeName{"change"};
@@ -448,7 +448,7 @@ struct Member : Module, JackGlow, tree::Node {
 	/** The rig I compute, while I am its host, and nothing while I am not. */
 	std::unique_ptr<Host> host;
 
-	static const int CONTROL_PERIOD = 32; // samples between looks at the controls
+	static constexpr int CONTROL_PERIOD = 32; // samples between looks at the controls
 
 	/** Does this module have work of its own to do on every sample, whatever
 	else the rig is doing: a clock's ramp, a glide, a pulse ending, a

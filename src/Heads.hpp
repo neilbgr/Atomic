@@ -28,7 +28,7 @@ namespace rig {
 struct Heads {
 	static const int MAX = 5;
 	static const int BITS = 11;
-	static const int ACROSS = 31;
+	static constexpr int ACROSS = 31;
 	uint64_t bits = 0;
 
 	int count() const { return (int)(bits & 0xf); }

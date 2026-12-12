@@ -1,5 +1,6 @@
 // Atomic, a VCV Rack plugin. Copyright (C) 2026 Jakub Ciupinski.
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "Int128.hpp"
 #include "HeadBase.hpp"
 
 /** Clock, CLK on the plate: where every temporal thing in a rig begins, sending
@@ -973,7 +974,7 @@ struct Clock : Member, Probe, RateMode {
 		if (yFrac != 0.0) // off the grid since a free rate's FM: the tick under way ends on the beat
 			tBase = tBase + (int64_t)std::ceil(((double)(b - yBase) - yFrac) * n / d);
 		else {
-			const __int128 q = (__int128)(b - yBase) * n; // 128 bits, as `tickAt`
+			const Int128 q = (Int128)(b - yBase) * n; // 128 bits, as `tickAt`
 			tBase = tBase + (int64_t)(q / d) + (q % d != 0 ? 1 : 0);
 		}
 		yBase = b;
